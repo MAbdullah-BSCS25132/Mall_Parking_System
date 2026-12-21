@@ -55,6 +55,8 @@ CAR_COLOURS = {
 }
 
 CAR_LOST = (255, 140, 60)
+CAR_LEAVING = (12, 12, 14)     # a car that is driving to the exit (black)
+CAR_LEAVING_EDGE = (215, 218, 228)
 
 PANEL_WIDTH = 270
 HEADER_HEIGHT = 44
@@ -260,6 +262,8 @@ class LotView:
             (LANE, "Two-way lane (dashes)"),
             (GATE_IN, "Entry gate"),
             (GATE_OUT, "Exit gate"),
+            (CAR_COLOURS["standard"], "Car going to a slot"), (CAR_LOST, "Car waiting for a new slot"),
+            (CAR_LEAVING, "Car leaving (black)"),
             (MALL, "Mall doors")
         ]
 
@@ -287,6 +291,26 @@ class LotView:
             (x, y + 30 + len(items) * 26 + 8)
         )
 
+    def _car_body(self, car):
+        """Every car is the same size: long in the direction it drives, narrow across.
+        On a vertical two-way road it also keeps to its own half (left = up, right = down)."""
+        long_side = (self.cell * 3) // 4
+        short_side = (self.cell * 2) // 5
+        row, col = car.pos
+        drow = 0
+        if car.path and car.idx + 1 < len(car.path):
+            drow = car.path[car.idx + 1][0] - row
+        base = self.rect(car.pos)
+        if drow != 0:                                   # driving up or down
+            body = pygame.Rect(0, 0, short_side, long_side)
+            body.center = base.center
+            if col in self.lot.vertical_cols:
+                body.x += -self.cell // 4 if drow < 0 else self.cell // 4
+        else:                                           # driving left or right
+            body = pygame.Rect(0, 0, long_side, short_side)
+            body.center = base.center
+        return body
+    
     # ------------------------------------------------------------------
     # Draw moving cars
     # ------------------------------------------------------------------
@@ -301,31 +325,16 @@ class LotView:
             if car.pos is None or car.state == "parked":
                 continue
 
-            colour = (
-                CAR_LOST
-                if car.state == "lost"
-                else CAR_COLOURS[car.type]
-            )
-
-            body = self.rect(car.pos).inflate(
-                -pad * 2,
-                -pad * 2
-            )
-
-            pygame.draw.rect(
-                screen,
-                colour,
-                body,
-                border_radius=5
-            )
-
-            pygame.draw.rect(
-                screen,
-                (15, 17, 22),
-                body,
-                width=1,
-                border_radius=5
-            )
+            if car.state == "leaving":
+                colour, edge = CAR_LEAVING, CAR_LEAVING_EDGE       # black car with a light edge
+            elif car.state == "lost":
+                colour, edge = CAR_LOST, (15, 17, 22)
+            else:
+                colour, edge = CAR_COLOURS[car.type], (15, 17, 22)
+            
+            body = self._car_body(car)
+            pygame.draw.rect(screen, colour, body, border_radius=5)
+            pygame.draw.rect(screen, edge, body, width=2, border_radius=5)
 
     # ------------------------------------------------------------------
     # Simulation status
@@ -364,9 +373,9 @@ def run_gui(config=None):
 
     clock = pygame.time.Clock()
 
-    speeds = [5, 10, 20, 40, 80, 160]
+    speeds = [1, 2, 5, 10, 20, 40, 80, 160]
 
-    speed_index = 1
+    speed_index = 3
     paused = False
     accumulator = 0.0
 
