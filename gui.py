@@ -84,8 +84,18 @@ class LotView:
             + PANEL_WIDTH
         )
 
-        self.height = HEADER_HEIGHT + lot.rows * self.cell + 16
-
+        self.height = max(HEADER_HEIGHT + lot.rows * self.cell + 16, 592)
+        self.panel_x = self.origin[0] * 2 + lot.cols * self.cell + 8      # left edge of the right panel
+        self.menu_button = pygame.Rect(self.panel_x, HEADER_HEIGHT, PANEL_WIDTH - 24, 38)
+        # control bar under the grid: (name, text, rectangle). Rate buttons are named ("rate", value)
+        bar_y = HEADER_HEIGHT + lot.rows * self.cell + 10
+        self.controls = []
+        x = self.origin[0]
+        for name, text, width in [("pause", "Pause (Space)", 124), ("rush", "RUSH HOUR +60 (R)", 170),
+                                  (("rate", 0.07), "Quiet", 78), (("rate", 0.16), "Normal", 78),
+                                  (("rate", 0.22), "Busy", 78), (("rate", 0.35), "Rush", 78)]:
+            self.controls.append((name, text, pygame.Rect(x, bar_y, width, 34)))
+            x += width + 8
         self.font_small = pygame.font.SysFont(
             None, max(14, self.cell * 6 // 10)
         )
@@ -241,55 +251,45 @@ class LotView:
     # ------------------------------------------------------------------
 
     def _draw_legend(self, screen):
-        x = (
-            self.origin[0] * 2
-            + self.lot.cols * self.cell
-            + 8
-        )
-
-        y = HEADER_HEIGHT
-
-        screen.blit(
-            self.font_text.render("Legend", True, TEXT),
-            (x, y)
-        )
-
-        items = [
-            (SLOT_FREE, "Free slot"),
-            (SLOT_RESERVED, "Reserved slot"),
-            (SLOT_OCCUPIED, "Occupied slot"),
-            (LANE, "One-way lane (arrow)"),
-            (LANE, "Two-way lane (dashes)"),
-            (GATE_IN, "Entry gate"),
-            (GATE_OUT, "Exit gate"),
-            (CAR_COLOURS["standard"], "Car going to a slot"), (CAR_LOST, "Car waiting for a new slot"),
-            (CAR_LEAVING, "Car leaving (black)"),
-            (MALL, "Mall doors")
-        ]
-
+        x = self.panel_x
+        y = HEADER_HEIGHT + 284                             # below the Stop button and the dashboard
+        screen.blit(self.font_text.render("Legend", True, TEXT), (x, y))
+        items = [(SLOT_FREE, "Free slot"), (SLOT_RESERVED, "Reserved slot"),
+                 (SLOT_OCCUPIED, "Occupied slot"), (LANE, "One-way lane (arrow)"), (LANE, "Two-way lane (dashes)"),
+                 (CAR_COLOURS["standard"], "Car going to a slot"), (CAR_LOST, "Car waiting for a new slot"),
+                 (CAR_LEAVING, "Car leaving (black)"), (GATE_IN, "Entry gate"), (GATE_OUT, "Exit gate"), (MALL, "Mall doors")]
         for i, (colour, name) in enumerate(items):
-            top = y + 30 + i * 26
+            top = y + 26 + i * 19
+            pygame.draw.rect(screen, colour, (x, top, 14, 14), border_radius=3)
+            screen.blit(self.font_text.render(name, True, TEXT_DIM), (x + 24, top - 1))
+        screen.blit(self.font_text.render("E = EV slot,  A = accessible", True, TEXT_DIM),
+                    (x, y + 26 + len(items) * 19 + 4))
 
-            pygame.draw.rect(
-                screen,
-                colour,
-                (x, top, 18, 18),
-                border_radius=3
-            )
-
-            screen.blit(
-                self.font_text.render(name, True, TEXT_DIM),
-                (x + 28, top + 1)
-            )
-
-        screen.blit(
-            self.font_text.render(
-                "E = EV slot, A = accessible",
-                True,
-                TEXT_DIM
-            ),
-            (x, y + 30 + len(items) * 26 + 8)
-        )
+    def draw_dashboard(self, screen, sim):
+        """Live numbers of the running simulation, in the right panel under the Stop button."""
+        names = {"none": "No system", "greedy": "Greedy", "csp": "CSP", "ga": "Genetic"}
+        cfg, st = sim.cfg, sim.stats
+        allocator = names[cfg["allocator"]] + (" " + cfg["csp_mode"] if cfg["allocator"] == "csp" else "")
+        router = {"bfs": "BFS", "ucs": "UCS", "astar": "A*"}[cfg["router"]]
+        if cfg["router"] == "astar":
+            router += " " + cfg["heuristic"]
+        rows = [("Allocator", allocator),
+                ("Router", router),
+                ("Occupancy", f"{st['occupancy']:.0f} %  ({st['parked']} / {len(sim.lot.slots)})"),
+                ("Waiting at gate", str(st["queue_len"])),
+                ("Cars driving", str(st["driving"])),
+                ("Cars arrived", str(st["cars_arrived"])),
+                ("Conflicts", str(st["conflicts"])),
+                ("Avg time to park", f"{st['avg_time_to_park']:.1f} ticks"),
+                ("Turned away", str(st["turned_away"]))]
+        x, y = self.panel_x, HEADER_HEIGHT + 52
+        screen.blit(self.font_text.render("Live numbers", True, TEXT), (x, y))
+        right = x + PANEL_WIDTH - 24
+        for i, (label, value) in enumerate(rows):
+            top = y + 26 + i * 21
+            screen.blit(self.font_text.render(label, True, TEXT_DIM), (x, top))
+            image = self.font_text.render(value, True, TEXT)
+            screen.blit(image, (right - image.get_width(), top))
 
     def _car_body(self, car):
         """Every car is the same size: long in the direction it drives, narrow across.
@@ -336,6 +336,31 @@ class LotView:
             pygame.draw.rect(screen, colour, body, border_radius=5)
             pygame.draw.rect(screen, edge, body, width=2, border_radius=5)
 
+
+    def draw_menu_button(self, screen, hover):
+        """The 'Stop / Menu' button at the top of the right panel."""
+        pygame.draw.rect(screen, (95, 155, 240) if hover else GATE_IN, self.menu_button, border_radius=8)
+        image = self.font_text.render("STOP / MENU  (Esc)", True, TEXT)
+        screen.blit(image, (self.menu_button.centerx - image.get_width() // 2,
+                            self.menu_button.centery - image.get_height() // 2))
+
+
+    def draw_controls(self, screen, sim, paused, mouse):
+        """The button bar under the grid: pause, rush hour and the traffic rate."""
+        for name, text, rect in self.controls:
+            if name == "pause" and paused:
+                text = "Resume (Space)"
+            chosen = isinstance(name, tuple) and abs(sim.process.rate - name[1]) < 1e-9
+            if name == "rush":
+                fill = (200, 90, 60)
+            elif chosen or (name == "pause" and paused):
+                fill = GATE_IN
+            else:
+                fill = (62, 66, 78) if rect.collidepoint(mouse) else (44, 48, 58)
+            pygame.draw.rect(screen, fill, rect, border_radius=8)
+            image = self.font_text.render(text, True, TEXT)
+            screen.blit(image, (rect.centerx - image.get_width() // 2, rect.centery - image.get_height() // 2))
+            
     # ------------------------------------------------------------------
     # Simulation status
     # ------------------------------------------------------------------
@@ -356,91 +381,66 @@ class LotView:
 # ==========================================================================
 
 def run_gui(config=None):
-    """Open the window and run the simulation."""
-
+    """Run the simulation in a window. `config` is the dictionary that Simulation takes.
+    Returns "menu" when the user pressed Stop / Menu (or Esc), and "quit" when the window was closed."""
     pygame.init()
-
     sim = Simulation(config)
     view = LotView(sim.lot)
-
-    screen = pygame.display.set_mode(
-        (view.width, view.height)
-    )
-
-    pygame.display.set_caption(
-        "Smart Mall Parking System"
-    )
-
+    screen = pygame.display.set_mode((view.width, view.height))
+    pygame.display.set_caption("Smart Mall Parking System")
     clock = pygame.time.Clock()
 
-    speeds = [1, 2, 5, 10, 20, 40, 80, 160]
-
+    speeds = [1, 2, 5, 10, 20, 40, 80, 160]        # simulation ticks per second
     speed_index = 3
     paused = False
     accumulator = 0.0
 
-    running = True
-
-    while running:
-
-        # Handle keyboard and window events
+    while True:
         for event in pygame.event.get():
-
             if event.type == pygame.QUIT:
-                running = False
-
+                return "quit"
+            elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                if view.menu_button.collidepoint(event.pos):
+                    return "menu"
+                for name, _, rect in view.controls:
+                    if rect.collidepoint(event.pos):
+                        if name == "pause":
+                            paused = not paused
+                        elif name == "rush":
+                            sim.rush_hour(60)
+                        else:
+                            sim.set_rate(name[1])
             elif event.type == pygame.KEYDOWN:
-
                 if event.key == pygame.K_ESCAPE:
-                    running = False
-
-                elif event.key == pygame.K_SPACE:
+                    return "menu"
+                elif event.key == pygame.K_r:                          # rush hour: 60 cars at the gate
+                    sim.rush_hour(60)
+                elif event.key == pygame.K_SPACE:                      # pause / resume
                     paused = not paused
+                elif event.key == pygame.K_UP:                         # faster
+                    speed_index = min(speed_index + 1, len(speeds) - 1)
+                elif event.key == pygame.K_DOWN:                       # slower
+                    speed_index = max(speed_index - 1, 0)
 
-                elif event.key == pygame.K_UP:
-                    speed_index = min(
-                        speed_index + 1,
-                        len(speeds) - 1
-                    )
-
-                elif event.key == pygame.K_DOWN:
-                    speed_index = max(
-                        speed_index - 1,
-                        0
-                    )
-
-        # Update simulation
-        dt = clock.tick(30) / 1000.0
-
+        dt = clock.tick(30) / 1000.0                                   # seconds since last frame
         if not paused:
-
             accumulator += speeds[speed_index] * dt
-
             steps = int(accumulator)
             accumulator -= steps
-
             for _ in range(min(steps, 200)):
                 sim.step()
 
-        # Draw everything
         view.draw(screen)
-
         view.draw_cars(screen, sim.cars)
-
-        status = (
-            f"tick {sim.tick}    "
-            f"speed {speeds[speed_index]}/s"
-        )
-
-        if paused:
-            status += "    PAUSED"
-
-        view.draw_status(screen, status)
-
+        view.draw_dashboard(screen, sim)
+        status = f"tick {sim.tick}    speed {speeds[speed_index]}/s"
+        view.draw_status(screen, status + ("    PAUSED" if paused else ""))
+        mouse = pygame.mouse.get_pos()
+        view.draw_menu_button(screen, view.menu_button.collidepoint(mouse))
+        view.draw_controls(screen, sim, paused, mouse)
         pygame.display.flip()
-
-    pygame.quit()
 
 
 if __name__ == "__main__":
     run_gui()
+    pygame.quit()
