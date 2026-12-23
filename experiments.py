@@ -19,10 +19,13 @@ import argparse
 import csv
 import os
 import statistics
+import sys
+import time
 
 from search import compare_routers, compare_heuristics, compare_ranking, \
     test_astar_equals_ucs, test_check_reachable
 from csp import compare_solvers, test_never_double_booked, test_modes_same_validity
+from simulation import Simulation
 
 RESULTS_DIR = "results"
 
@@ -34,6 +37,60 @@ COMPARISONS = {
     8: ("Slot ranking: drive only vs drive + walk", compare_ranking),
 }
 
+# ---------------------------------------------------------------------------
+# Comparisons that run the whole simulation
+# ---------------------------------------------------------------------------
+def simulate(seed, ticks, **config):
+    """Run one full simulation. Returns Metrics.summary() plus the runtime of the run."""
+    start = time.perf_counter()
+    sim = Simulation(dict(config, seed=seed))
+    sim.run(ticks)
+    summary = sim.metrics.summary()
+    summary["run_s"] = time.perf_counter() - start
+    summary["alloc_ms_per_window"] = 1000 * summary["alloc_time"] / max(1, summary["alloc_windows"])
+    return summary
+
+
+def pick(summary, names):
+    return {name: summary[name] for name in names}
+
+
+def comparison_1(seed):
+    """No system vs greedy vs CSP: same traffic (rate 0.22, 3000 ticks)."""
+    names = ["conflicts_per_100", "wasted_distance", "avg_time_to_park", "total_drive_distance"]
+    return {allocator: pick(simulate(seed, 3000, allocator=allocator, rate=0.22), names)
+            for allocator in ("none", "greedy", "csp")}
+
+
+def comparison_5(seed):
+    """Arrival rates 0.07, 0.16, 0.22 and a 0.35 rush hour, 5000 ticks each, CSP."""
+    names = ["avg_time_to_park", "conflicts_per_100", "turned_away", "max_queue", "avg_occupancy"]
+    settings = [("rate 0.07 (quiet)", 0.07), ("rate 0.16 (normal)", 0.16),
+                ("rate 0.22 (busy)", 0.22), ("rate 0.35 (rush hour)", 0.35)]
+    return {label: pick(simulate(seed, 5000, allocator="csp", rate=rate), names)
+            for label, rate in settings}
+
+
+def comparison_6(seed):
+    """Rogue drivers at 0 %, 5 % and 15 % (CSP, rate 0.22, 3000 ticks)."""
+    names = ["reassignments", "wasted_distance", "conflicts_per_100"]
+    return {f"rogue {int(p * 100)} %": pick(simulate(seed, 3000, allocator="csp", rate=0.22, rogue_prob=p), names)
+            for p in (0.0, 0.05, 0.15)}
+
+
+def comparison_7(seed):
+    """Lots of 80, 160 and 320 slots (CSP, 5000 ticks). The arrival rate grows with the lot,
+    so every lot gets the same traffic per slot (0.08, 0.16 and 0.32 cars per tick)."""
+    names = ["alloc_ms_per_window", "avg_alloc_nodes", "run_s"]
+    sizes = [("80 slots", 10, 0.08), ("160 slots", 20, 0.16), ("320 slots", 40, 0.32)]
+    return {label: pick(simulate(seed, 5000, allocator="csp", rate=rate, slot_cols=cols), names)
+            for label, cols, rate in sizes}
+
+
+COMPARISONS[1] = ("No system vs greedy vs CSP (full simulation)", comparison_1)
+COMPARISONS[5] = ("Arrival rates, 5000 ticks each", comparison_5)
+COMPARISONS[6] = ("Rogue drivers 0 %, 5 %, 15 %", comparison_6)
+COMPARISONS[7] = ("Lot sizes 80, 160, 320 slots", comparison_7)
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -53,7 +110,12 @@ def flatten(result, path=()):
 
 def run_comparison(function, seeds):
     """Call function(seed) for every seed. Returns a list of rows: (setting, metric, mean, std)."""
-    per_seed = [flatten(function(seed)) for seed in seeds]
+    per_seed = []
+    for i, seed in enumerate(seeds, 1):
+        per_seed.append(flatten(function(seed)))
+        print(f"\r  seed {i}/{len(seeds)} done", end="", file=sys.stderr, flush=True)
+    print("\r" + " " * 30 + "\r", end="", file=sys.stderr, flush=True)
+
     rows = []
     for key in per_seed[0]:
         values = [run[key] for run in per_seed]
@@ -104,7 +166,9 @@ def main():
     if not args.no_checks:
         run_checks()
     seeds = list(range(1, args.seeds + 1))
-    for number, (title, function) in COMPARISONS.items():
+    for number in sorted(COMPARISONS):
+        title, function = COMPARISONS[number]
+        
         if args.only and number not in args.only:
             continue
         print(f"=== Comparison {number}: {title}   ({len(seeds)} seeds) ===")
