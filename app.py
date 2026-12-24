@@ -27,10 +27,10 @@ from simulation import DEFAULT_CONFIG
 PROJECT_TITLE = "Smart Mall Parking System"
 PROJECT_SUBTITLE = "Artificial Intelligence - Course Project"
 MEMBERS = [
-    ("Muhammad Abdullah", "BSCS-25132", "GUI & Heatmap"),
-    ("Ammara Ashraf", "BSCS-25113", "Lot & Search (BFS, UCS, A*)"),
-    ("Hamayl Naveed", "BSCS-25012", "CSP & Genetic Algorithm"),
-    ("Muhammad Masoom", "BSCS-25142", "Simulation, Experiments & Integration"),
+    ("Muhammad Abdullah", "BSCS25132", "GUI, heatmap, simulation, experiments"),
+    ("Ammara Ashraf", "BSCS25113", "Lot and search (BFS, UCS, A*)"),
+    ("Hamayly Naveed", "BSCS25012", "CSP and Genetic Algorithm"),
+    ("Muhammad Masoom", "BSCS25142", "Arrivals, metrics and tests"),
 ]
 SUBMITTED_TO = "Submitted to: Ma'am Maria Marrium"
 
@@ -161,8 +161,13 @@ def show_menu(screen, choice=None):
                     return "run", dict(current)
                 if experiments.collidepoint(event.pos):
                     return "experiments", dict(current)
+                for r, value, rect in buttons:
+                    enabled = MENU_ROWS[r][3]
+                    if rect.collidepoint(event.pos) and (enabled is None or enabled(current)):
+                        current[MENU_ROWS[r][1]] = value
 
         screen.fill(BACKGROUND)
+
         screen.blit(font_title.render("Choose the algorithms", True, TEXT), (60, 28))
         for r, (label, key, options, enabled) in enumerate(MENU_ROWS):
             active = enabled is None or enabled(current)
