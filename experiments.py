@@ -110,14 +110,18 @@ def flatten(result, path=()):
     return flat
 
 
-def run_comparison(function, seeds):
-    """Call function(seed) for every seed. Returns a list of rows: (setting, metric, mean, std)."""
+def run_comparison(function, seeds, on_seed=None):
+    """Call function(seed) for every seed. Returns a list of rows: (setting, metric, mean, std).
+    on_seed(done, total) is called after every seed (the GUI uses it for its progress bar)."""
     per_seed = []
     for i, seed in enumerate(seeds, 1):
         per_seed.append(flatten(function(seed)))
-        print(f"\r  seed {i}/{len(seeds)} done", end="", file=sys.stderr, flush=True)
-    print("\r" + " " * 30 + "\r", end="", file=sys.stderr, flush=True)
-
+        if on_seed:
+            on_seed(i, len(seeds))
+        else:
+            print(f"\r  seed {i}/{len(seeds)} done", end="", file=sys.stderr, flush=True)
+    if not on_seed:
+        print("\r" + " " * 30 + "\r", end="", file=sys.stderr, flush=True)
     rows = []
     for key in per_seed[0]:
         values = [run[key] for run in per_seed]
