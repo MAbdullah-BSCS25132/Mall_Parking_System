@@ -24,6 +24,7 @@ Run:
 import pygame
 
 from simulation import Simulation
+from heatmap import Heatmap
 
 # ---------------------------------------------------------------------------
 # Colours (R, G, B)
@@ -57,6 +58,8 @@ CAR_COLOURS = {
 CAR_LOST = (255, 140, 60)
 CAR_LEAVING = (12, 12, 14)     # a car that is driving to the exit (black)
 CAR_LEAVING_EDGE = (215, 218, 228)
+HEAT_LOW = (52, 56, 66)             # heatmap colours: one colour, dark -> bright orange
+HEAT_HIGH = (255, 150, 30)
 
 PANEL_WIDTH = 270
 HEADER_HEIGHT = 44
@@ -84,9 +87,10 @@ class LotView:
             + PANEL_WIDTH
         )
 
-        self.height = max(HEADER_HEIGHT + lot.rows * self.cell + 16, 592)
+        self.height = max(HEADER_HEIGHT + lot.rows * self.cell + 16, 640)
         self.panel_x = self.origin[0] * 2 + lot.cols * self.cell + 8      # left edge of the right panel
         self.menu_button = pygame.Rect(self.panel_x, HEADER_HEIGHT, PANEL_WIDTH - 24, 38)
+        self.heat_button = pygame.Rect(290, 8, 150, 28)            # in the top strip, between title and status
         # control bar under the grid: (name, text, rectangle). Rate buttons are named ("rate", value)
         bar_y = HEADER_HEIGHT + lot.rows * self.cell + 10
         self.controls = []
@@ -360,7 +364,45 @@ class LotView:
             pygame.draw.rect(screen, fill, rect, border_radius=8)
             image = self.font_text.render(text, True, TEXT)
             screen.blit(image, (rect.centerx - image.get_width() // 2, rect.centery - image.get_height() // 2))
-            
+
+        HEAT_LOW, HEAT_HIGH = (52, 56, 66), (255, 150, 30)             # one colour, dark -> bright orange
+
+    def _heat_colour(self, v):
+        v = max(0.0, min(1.0, v))
+        return tuple(int(a + (b - a) * v) for a, b in zip(HEAT_LOW, HEAT_HIGH))
+    
+    def draw_heat(self, screen, heat, mode):
+        """Paint the heatmap over the lot (see-through, so lane arrows stay visible).
+        mode: "traffic" (lane cells) or "slots" (parking slots)."""
+        overlay = pygame.Surface(screen.get_size(), pygame.SRCALPHA)
+        cells = heat.traffic if mode == "traffic" else heat.lot.slots
+        for cell in cells:
+            if cell in (heat.lot.entry, heat.lot.exit):                 # keep the IN / OUT labels visible
+                continue
+            colour = self._heat_colour(heat.value(mode, cell))
+            pygame.draw.rect(overlay, colour + (215,), self.rect(cell).inflate(-2, -2), border_radius=4)
+        screen.blit(overlay, (0, 0))
+
+    def draw_heat_button(self, screen, mode, hover):
+        text = {None: "Heat: off (H)", "traffic": "Heat: traffic (H)", "slots": "Heat: slots (H)"}[mode]
+        fill = GATE_IN if mode else ((84, 90, 106) if hover else (62, 66, 78))
+        pygame.draw.rect(screen, fill, self.heat_button, border_radius=8)
+        image = self.font_text.render(text, True, TEXT)
+        screen.blit(image, (self.heat_button.centerx - image.get_width() // 2,
+                            self.heat_button.centery - image.get_height() // 2))
+
+    def draw_heat_legend(self, screen, mode):
+        """Colour bar at the bottom of the right panel."""
+        x, y = self.panel_x, self.height - 32
+        name = "car traffic" if mode == "traffic" else "slot usage (relative)"
+        screen.blit(self.font_text.render("Heatmap: " + name, True, TEXT), (x, y - 20))
+        width = PANEL_WIDTH - 24
+        for i in range(width):
+            pygame.draw.line(screen, self._heat_colour(i / (width - 1)), (x + i, y), (x + i, y + 10))
+        screen.blit(self.font_text.render("low", True, TEXT_DIM), (x, y + 12))
+        high = self.font_text.render("high", True, TEXT_DIM)
+        screen.blit(high, (x + width - high.get_width(), y + 12))
+        
     # ------------------------------------------------------------------
     # Simulation status
     # ------------------------------------------------------------------
@@ -394,6 +436,9 @@ def run_gui(config=None):
     speed_index = 3
     paused = False
     accumulator = 0.0
+    heat = Heatmap(sim.lot)
+    heat_modes = [None, "traffic", "slots"]      # H cycles through these
+    heat_index = 0
 
     while True:
         for event in pygame.event.get():
@@ -402,6 +447,8 @@ def run_gui(config=None):
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 if view.menu_button.collidepoint(event.pos):
                     return "menu"
+                if view.heat_button.collidepoint(event.pos):
+                    heat_index = (heat_index + 1) % len(heat_modes)
                 for name, _, rect in view.controls:
                     if rect.collidepoint(event.pos):
                         if name == "pause":
@@ -413,6 +460,8 @@ def run_gui(config=None):
             elif event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_ESCAPE:
                     return "menu"
+                elif event.key == pygame.K_h:                          # heatmap: off -> traffic -> slots
+                    heat_index = (heat_index + 1) % len(heat_modes)
                 elif event.key == pygame.K_r:                          # rush hour: 60 cars at the gate
                     sim.rush_hour(60)
                 elif event.key == pygame.K_SPACE:                      # pause / resume
@@ -429,8 +478,11 @@ def run_gui(config=None):
             accumulator -= steps
             for _ in range(min(steps, 200)):
                 sim.step()
+                heat.update(sim)
 
         view.draw(screen)
+        if heat_modes[heat_index]:
+            view.draw_heat(screen, heat, heat_modes[heat_index])
         view.draw_cars(screen, sim.cars)
         view.draw_dashboard(screen, sim)
         status = f"tick {sim.tick}    speed {speeds[speed_index]}/s"
@@ -438,8 +490,10 @@ def run_gui(config=None):
         mouse = pygame.mouse.get_pos()
         view.draw_menu_button(screen, view.menu_button.collidepoint(mouse))
         view.draw_controls(screen, sim, paused, mouse)
+        view.draw_heat_button(screen, heat_modes[heat_index], view.heat_button.collidepoint(mouse))
+        if heat_modes[heat_index]:
+            view.draw_heat_legend(screen, heat_modes[heat_index])
         pygame.display.flip()
-
 
 if __name__ == "__main__":
     run_gui()
