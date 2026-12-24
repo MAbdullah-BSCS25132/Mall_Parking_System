@@ -26,6 +26,7 @@ from search import compare_routers, compare_heuristics, compare_ranking, \
     test_astar_equals_ucs, test_check_reachable
 from csp import compare_solvers, test_never_double_booked, test_modes_same_validity
 from simulation import Simulation
+from ga import compare_ga
 
 RESULTS_DIR = "results"
 
@@ -91,6 +92,7 @@ COMPARISONS[1] = ("No system vs greedy vs CSP (full simulation)", comparison_1)
 COMPARISONS[5] = ("Arrival rates, 5000 ticks each", comparison_5)
 COMPARISONS[6] = ("Rogue drivers 0 %, 5 %, 15 %", comparison_6)
 COMPARISONS[7] = ("Lot sizes 80, 160, 320 slots", comparison_7)
+COMPARISONS[9] = ("Stretch: greedy vs CSP vs Genetic Algorithm (10, 20, 50 cars at once)", compare_ga)
 
 # ---------------------------------------------------------------------------
 # Helpers
