@@ -1,0 +1,13 @@
+setting,metric,mean,std,seeds
+none,conflicts_per_100,295.778503,68.060823,30
+none,wasted_distance,33694.600000,10032.936486,30
+none,avg_time_to_park,77.115949,30.215990,30
+none,total_drive_distance,38221.233333,8960.251223,30
+greedy,conflicts_per_100,93.124028,37.572842,30
+greedy,wasted_distance,14039.200000,6473.057197,30
+greedy,avg_time_to_park,57.337737,30.211932,30
+greedy,total_drive_distance,23725.400000,5516.763460,30
+csp,conflicts_per_100,3.969609,0.698932,30
+csp,wasted_distance,321.400000,67.809368,30
+csp,avg_time_to_park,55.784520,30.891657,30
+csp,total_drive_distance,15267.666667,606.304881,30

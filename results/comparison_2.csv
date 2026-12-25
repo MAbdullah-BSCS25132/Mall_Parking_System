@@ -1,0 +1,10 @@
+setting,metric,mean,std,seeds
+bfs,nodes,167.314000,10.735943,30
+bfs,time_ms,0.109091,0.006949,30
+bfs,cost,24.641333,1.080203,30
+ucs,nodes,167.314000,10.735943,30
+ucs,time_ms,0.164216,0.010385,30
+ucs,cost,24.641333,1.080203,30
+astar,nodes,75.280667,7.022829,30
+astar,time_ms,0.090330,0.008031,30
+astar,cost,24.641333,1.080203,30

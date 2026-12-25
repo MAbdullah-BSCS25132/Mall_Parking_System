@@ -1,0 +1,10 @@
+setting,metric,mean,std,seeds
+80 slots,alloc_ms_per_window,0.013942,0.002480,30
+80 slots,avg_alloc_nodes,2.219894,0.033151,30
+80 slots,run_s,0.250184,0.023734,30
+160 slots,alloc_ms_per_window,0.016340,0.001462,30
+160 slots,avg_alloc_nodes,2.465248,0.034056,30
+160 slots,run_s,0.583718,0.036039,30
+320 slots,alloc_ms_per_window,0.021545,0.002047,30
+320 slots,avg_alloc_nodes,3.046382,0.039994,30
+320 slots,run_s,1.592631,0.079186,30

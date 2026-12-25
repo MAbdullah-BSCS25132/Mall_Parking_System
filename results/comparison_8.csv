@@ -1,0 +1,7 @@
+setting,metric,mean,std,seeds
+drive_only,avg_drive,18.134167,0.552199,30
+drive_only,avg_walk,9.719167,0.303584,30
+drive_only,parked,80.000000,0.000000,30
+drive_walk,avg_drive,18.140833,0.553135,30
+drive_walk,avg_walk,9.682917,0.307424,30
+drive_walk,parked,80.000000,0.000000,30

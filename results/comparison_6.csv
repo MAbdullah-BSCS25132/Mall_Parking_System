@@ -1,0 +1,10 @@
+setting,metric,mean,std,seeds
+rogue 0 %,reassignments,0.000000,0.000000,30
+rogue 0 %,wasted_distance,0.000000,0.000000,30
+rogue 0 %,conflicts_per_100,0.000000,0.000000,30
+rogue 5 %,reassignments,26.100000,4.837711,30
+rogue 5 %,wasted_distance,321.400000,67.809368,30
+rogue 5 %,conflicts_per_100,3.969609,0.698932,30
+rogue 15 %,reassignments,77.466667,11.667028,30
+rogue 15 %,wasted_distance,816.266667,129.986719,30
+rogue 15 %,conflicts_per_100,11.783581,1.616205,30

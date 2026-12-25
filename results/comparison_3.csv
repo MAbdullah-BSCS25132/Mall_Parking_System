@@ -1,0 +1,10 @@
+setting,metric,mean,std,seeds
+manhattan,nodes,75.280667,7.022829,30
+manhattan,time_ms,0.089603,0.008136,30
+manhattan,cost,24.641333,1.080203,30
+euclidean,nodes,85.060000,7.790980,30
+euclidean,time_ms,0.103778,0.009161,30
+euclidean,cost,24.641333,1.080203,30
+zero,nodes,167.314000,10.735943,30
+zero,time_ms,0.162175,0.010698,30
+zero,cost,24.641333,1.080203,30

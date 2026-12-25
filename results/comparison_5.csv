@@ -1,0 +1,21 @@
+setting,metric,mean,std,seeds
+rate 0.07 (quiet),avg_time_to_park,17.426297,0.355380,30
+rate 0.07 (quiet),conflicts_per_100,1.903153,0.698791,30
+rate 0.07 (quiet),turned_away,0.000000,0.000000,30
+rate 0.07 (quiet),max_queue,3.100000,0.305129,30
+rate 0.07 (quiet),avg_occupancy,27.756708,1.669659,30
+rate 0.16 (normal),avg_time_to_park,23.167535,0.489524,30
+rate 0.16 (normal),conflicts_per_100,3.269697,0.640001,30
+rate 0.16 (normal),turned_away,0.000000,0.000000,30
+rate 0.16 (normal),max_queue,4.333333,0.479463,30
+rate 0.16 (normal),avg_occupancy,63.293125,2.802215,30
+rate 0.22 (busy),avg_time_to_park,78.964143,38.668159,30
+rate 0.22 (busy),conflicts_per_100,3.985980,0.600578,30
+rate 0.22 (busy),turned_away,1.466667,6.579662,30
+rate 0.22 (busy),max_queue,40.666667,16.009336,30
+rate 0.22 (busy),avg_occupancy,84.910708,1.665934,30
+rate 0.35 (rush hour),avg_time_to_park,251.777256,4.400550,30
+rate 0.35 (rush hour),conflicts_per_100,2.880538,0.419195,30
+rate 0.35 (rush hour),turned_away,501.233333,37.441157,30
+rate 0.35 (rush hour),max_queue,126.466667,8.063256,30
+rate 0.35 (rush hour),avg_occupancy,91.177958,0.430164,30
